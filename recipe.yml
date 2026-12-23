@@ -3,10 +3,65 @@ id: custom # Replace this ID with your image ID
 vibversion: 1.1.0
 
 stages:
+- id: build-noctalia-umbriel
+  base: ghcr.io/vanilla-os/gnome:latest
+  singlelayer: false
+  args:
+    DEBIAN_FRONTEND: noninteractive
+  cleanup:
+    - /tmp/*
+    - /var/tmp/*
+
+  modules:
+  - name: install-build-deps
+    type: shell
+    commands:
+      - lpkg --unlock
+      - apt-get update
+      - >-
+        apt-get install -y --no-install-recommends
+        git meson ninja-build pkg-config g++ ca-certificates
+        libwayland-dev wayland-protocols
+        libegl-dev libgles-dev libgbm-dev libdrm-dev libpixman-1-dev
+        libfreetype-dev libfontconfig-dev
+        libcairo2-dev libpango1.0-dev libharfbuzz-dev
+        libxkbcommon-dev libglib2.0-dev
+        libsecret-1-dev libsodium-dev
+        libsdbus-c++-dev libpipewire-0.3-dev libwireplumber-0.5-dev
+        libpam0g-dev libpolkit-agent-1-dev libpolkit-gobject-1-dev
+        libcurl4-openssl-dev libwebp-dev libjxl-dev libsndfile1-dev librsvg2-dev
+        libqalculate-dev libxml2-dev
+        libmd4c-dev nlohmann-json3-dev libstb-dev libtomlplusplus-dev
+        libical-dev libjemalloc-dev
+        libwlroots-0.20-dev liblcms2-dev libinput-dev libeis-dev
+        libdisplay-info-dev libudev-dev libsystemd-dev
+        libxcb1-dev libxcb-icccm4-dev libxcb-shape0-dev libxcb-randr0-dev
+        libxcb-ewmh-dev libxcb-render0-dev libxcb-composite0-dev libxcb-xfixes0-dev
+
+  - name: build-noctalia
+    type: shell
+    commands:
+      - git clone --depth 1 https://github.com/noctalia-dev/noctalia.git /tmp/noctalia
+      - meson setup /tmp/noctalia/build /tmp/noctalia --buildtype=release --prefix=/usr
+      - meson compile -C /tmp/noctalia/build
+      - DESTDIR=/out meson install -C /tmp/noctalia/build
+
+  - name: build-umbriel
+    type: shell
+    commands:
+      - git clone --depth 1 https://github.com/noctalia-dev/umbriel.git /tmp/umbriel
+      - meson setup /tmp/umbriel/build /tmp/umbriel --buildtype=release --prefix=/usr
+      - meson compile -C /tmp/umbriel/build
+      - DESTDIR=/out meson install -C /tmp/umbriel/build
+
 - id: build
   base: ghcr.io/vanilla-os/gnome:latest # Optionally, Replace this image URL with a different one i.e. gnome-nvidia:latest, etc
   addincludes: true
   singlelayer: false
+  copy:
+    - from: build-noctalia-umbriel
+      srcdst:
+        /out/usr: /usr
   labels:
     maintainer: self-maintained # Optionally, Replace this with your name
   args:
@@ -29,13 +84,6 @@ stages:
 
   # Put your custom actions below this comment
 
-  - name: add-noctalia-repo
-    type: shell
-    commands:
-      - curl -fsSL https://pkg.noctalia.dev/deb/nickh-archive-keyring.gpg -o /usr/share/keyrings/nickh-archive-keyring.gpg
-      - curl -fsSL https://pkg.noctalia.dev/deb/noctalia-unstable.sources -o /etc/apt/sources.list.d/noctalia-unstable.sources
-      - apt-get update
-
   - name: install-all-packages
     type: shell
     commands:
@@ -46,7 +94,10 @@ stages:
         build-essential procps curl file git
         libxcb-cursor0 libxcb-image0 libxcb-render-util0 libxcb-util1
         libinput10 libseat1
-        noctalia umbriel
+        libsdbus-c++2 libwireplumber-0.5-0 libtomlplusplus3t64 libjemalloc2
+        libqalculate23 libical3t64 libmd4c0
+        libwlroots-0.20 libeis1 libdisplay-info3
+        libxcb-icccm4 libxcb-shape0
         hplip printer-driver-foo2zjs
       - ldconfig
 

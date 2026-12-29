@@ -99,6 +99,7 @@ stages:
         libwlroots-0.20 libeis1 libdisplay-info3
         libxcb-icccm4 libxcb-shape0
         hplip printer-driver-foo2zjs
+        strongswan network-manager-strongswan strongswan-charon libcharon-extra-plugins libcharon-extauth-plugins
       - ldconfig
 
   # Put your custom actions above this comment
